@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Altoids AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e1a17;color:#d7f5e6;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;display:flex;flex-direction:column;height:100dvh}
+header{padding:6px 10px;border-bottom:1px solid #22372f;color:#63e6a8}
+main{flex:1;overflow:auto;padding:8px 10px}
+nav{display:flex;gap:6px;padding:6px}
+button{flex:1;font:inherit;padding:12px;border:0;border-radius:8px;background:#e8ecea;color:#16221e}
+button[aria-selected=true]{background:#63e6a8}
+table{border-collapse:collapse;width:100%}
+td,th{padding:5px 4px;border-bottom:1px solid #22372f;text-align:right}
+td:first-child,th:first-child{text-align:left}
+.up{color:#63e6a8}.dn{color:#ff8f7a}a{color:#d7f5e6}h2{font-size:14px;color:#63e6a8}
+</style></head><body>
+<header><b>ALTOIDS AI</b> · <span id="estado">Cargando…</span></header>
+<main id="m"></main>
+<nav><button data-v="mercados">MERCADOS</button><button data-v="senales">SEÑALES</button><button data-v="noticias">NOTICIAS</button></nav>
+<script>
+let data=null,vista="mercados";
+const $=i=>document.getElementById(i);
+function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
+function fila(celdas){const r=el("tr");r.append(...celdas);return r}
+function pct(v){return v==null?el("td","—"):el("td",(v>0?"+":"")+v.toFixed(1)+"%",v<0?"dn":"up")}
+function senal(a,b){return el("td",a&&b?"a favor":!a&&!b?"en contra":"mixta",a&&b?"up":!a&&!b?"dn":"")}
+function draw(){
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===vista));
+  const m=$("m");m.replaceChildren();if(!data)return;
+  if(vista==="noticias"){
+    let s="";data.noticias.forEach(n=>{
+      if(n.seccion!==s){s=n.seccion;m.append(el("h2",s))}
+      const p=el("p"),a=el("a",n.titulo);
+      if(n.enlace.startsWith("https://")){a.href=n.enlace;a.target="_blank";a.rel="noopener"}
+      p.append(a);m.append(p)});
+    return}
+  const t=el("table");m.append(t);
+  const cab=vista==="mercados"?["Activo","Día","1 mes","1 año"]:["Activo","Corto","Largo","5a anual"];
+  t.append(fila(cab.map(x=>el("th",x))));
+  data.activos.forEach(a=>t.append(fila(vista==="mercados"
+    ?[el("td",a.nombre),pct(a.d1),pct(a.m1),pct(a.a1)]
+    :[el("td",a.nombre),senal(a.m1>0,a.sobre50),senal(a.sobre200,a.a5>0),pct(a.a5)])));
+  if(vista==="senales")m.append(el("p","Señales de tendencia, no son órdenes de compra ni asesoría financiera."));
+}
+async function cargar(){
+  try{
+    const r=await fetch("data.json?t="+Date.now());if(!r.ok)throw 0;
+    data=await r.json();try{localStorage.setItem("altoids",JSON.stringify(data))}catch(e){}
+    $("estado").textContent=data.generado;
+  }catch(e){
+    try{data=data||JSON.parse(localStorage.getItem("altoids"))}catch(x){}
+    $("estado").textContent=data?"Sin conexión · "+data.generado:"Sin datos todavía";
+  }
+  draw();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{vista=b.dataset.v;draw()});
+cargar();setInterval(cargar,15*60*1000);
+</script></body></html>
